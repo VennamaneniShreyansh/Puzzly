@@ -56,6 +56,7 @@ def main():
     p.add_argument("--images", required=True)
     p.add_argument("--labels", required=True)
     p.add_argument("--checkpoint")
+    p.add_argument("--probe", action="store_true")
     p.add_argument("--fraction", type=float, default=0.1)
     p.add_argument("--epochs", type=int, default=60)
     p.add_argument("--seed", type=int, default=0)
@@ -77,11 +78,17 @@ def main():
     val_loader = DataLoader(Images(a.images, val_items, val_tf, a.norm), a.batch_size, num_workers=a.workers)
 
     model = build(a.checkpoint, device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=1e-4)
+    if a.probe:
+        model[0].requires_grad_(False)
+        optimizer = torch.optim.AdamW(model[2].parameters(), lr=1e-2, weight_decay=1e-4)
+    else:
+        optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=1e-4)
     loss_fn = nn.CrossEntropyLoss()
 
     for epoch in range(a.epochs):
         model.train()
+        if a.probe:
+            model[0].eval()
         total = 0.0
         for x, y in train_loader:
             x, y = x.to(device), y.to(device)
